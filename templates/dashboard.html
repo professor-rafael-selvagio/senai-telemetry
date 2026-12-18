@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Máquinas - Monitoramento{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Adicionar Nova Máquina</h2>
+  <form method="post" action="{{ url_for('create_machine') }}" class="grid">
+    <div>
+      <label for="code">Código</label>
+      <input type="text" id="code" name="code" required placeholder="BOMBA-02">
+    </div>
+    <div>
+      <label for="name">Nome</label>
+      <input type="text" id="name" name="name" required placeholder="Bomba Hidráulica 02">
+    </div>
+    <div>
+      <label for="machine_type_id">Tipo</label>
+      <select id="machine_type_id" name="machine_type_id">
+        <option value="">-- Opcional --</option>
+        {% for mt in machine_types %}
+          <option value="{{ mt['id'] }}">{{ mt['name'] }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="sector_id">Setor (Unidade / Estado)</label>
+      <select id="sector_id" name="sector_id" required>
+        {% for sc in sectors %}
+          <option value="{{ sc['id'] }}">{{ sc['name'] }} ({{ sc['unit_name'] }} - {{ sc['state_code'] }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="location">Localização</label>
+      <input type="text" id="location" name="location" placeholder="Galpão A">
+    </div>
+    <div>
+      <button type="submit">Cadastrar Máquina</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Máquinas Cadastradas ({{ machines|length }})</h2>
+  {% if machines %}
+  <table>
+    <thead>
+      <tr>
+        <th>Código</th>
+        <th>Nome</th>
+        <th>Setor</th>
+        <th>Unidade (UF)</th>
+        <th>Tipo</th>
+        <th>Leituras</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in machines %}
+      <tr>
+        <td><code>{{ m['code'] }}</code></td>
+        <td>{{ m['name'] }}</td>
+        <td>{{ m['sector_name'] }}</td>
+        <td>{{ m['unit_name'] }} ({{ m['state_code'] }})</td>
+        <td>{{ m['type_name'] or '-' }}</td>
+        <td>{{ m['reading_count'] }}</td>
+        <td>
+          <div class="actions">
+            <a class="btn btn-sm" href="{{ url_for('machine_detail', machine_id=m['id']) }}">Abrir</a>
+            <details class="edit-box">
+              <summary class="btn btn-sm btn-secondary">Editar</summary>
+              <form method="post" action="{{ url_for('edit_machine', machine_id=m['id']) }}" class="edit-panel">
+                <div style="margin-bottom:8px;">
+                  <label>Código</label>
+                  <input type="text" name="code" value="{{ m['code'] }}" required>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>Nome</label>
+                  <input type="text" name="name" value="{{ m['name'] }}" required>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>Tipo</label>
+                  <select name="machine_type_id">
+                    <option value="">-- Opcional --</option>
+                    {% for mt in machine_types %}
+                      <option value="{{ mt['id'] }}" {% if mt['id'] == m['machine_type_id'] %}selected{% endif %}>{{ mt['name'] }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>Setor</label>
+                  <select name="sector_id" required>
+                    {% for sc in sectors %}
+                      <option value="{{ sc['id'] }}" {% if sc['id'] == m['sector_id'] %}selected{% endif %}>{{ sc['name'] }} ({{ sc['unit_name'] }})</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>Localização</label>
+                  <input type="text" name="location" value="{{ m['location'] or '' }}">
+                </div>
+                <button type="submit" class="btn-sm">Salvar</button>
+              </form>
+            </details>
+            <form method="post" action="{{ url_for('delete_machine', machine_id=m['id']) }}" onsubmit="return confirm('Excluir máquina {{ m['code'] }} e todas as suas leituras?');">
+              <button type="submit" class="btn-sm btn-danger">Excluir</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="muted">Nenhuma máquina cadastrada ainda.</p>
+  {% endif %}
+</div>
+{% endblock %}

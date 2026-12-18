@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Simulador de Dados - Administração{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <div>
+      <h2 style="margin-bottom:4px;">Simulador Automático de Telemetria</h2>
+      <p class="muted" style="margin:0;">
+        Integrado ao Flask em segundo plano — envia leituras realistas (UTC-3) via API HTTP.
+      </p>
+    </div>
+    <div>
+      {% if sim_status['running'] %}
+        <span class="badge" style="background:#dcfce7; color:#166534; font-size:13px; padding:4px 12px;">LIGADO</span>
+      {% else %}
+        <span class="badge" style="background:#e5e7eb; color:#374151; font-size:13px; padding:4px 12px;">DESLIGADO</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Controle do Simulador</h3>
+  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:18px;">
+    <div>
+      <div class="muted">Máquinas Ativas</div>
+      <strong>{{ active_machines_count }}</strong>
+    </div>
+    <div>
+      <div class="muted">Intervalo Atual</div>
+      <strong>{% if sim_status['interval'] %}{{ sim_status['interval']|int if sim_status['interval'] == sim_status['interval']|int else sim_status['interval'] }}s{% else %}-{% endif %}</strong>
+    </div>
+    <div>
+      <div class="muted">Iniciado em (UTC-3)</div>
+      <strong>{{ sim_status['started_at'] or '-' }}</strong>
+    </div>
+    <div>
+      <div class="muted">Destino API</div>
+      <strong><code>{{ sim_status['target_url'] or api_base }}</code></strong>
+    </div>
+  </div>
+
+  {% if sim_status['running'] %}
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <form method="post" action="{{ url_for('simulator_stop') }}">
+        <button type="submit" class="btn-danger">Desligar Simulador</button>
+      </form>
+      <a href="{{ url_for('simulator') }}" class="btn btn-secondary">Atualizar Status</a>
+    </div>
+  {% else %}
+    <form method="post" action="{{ url_for('simulator_start') }}" style="display:flex; gap:12px; align-items:end; flex-wrap:wrap;">
+      <div style="width:200px;">
+        <label for="interval">Intervalo entre coletas (segundos)</label>
+        <input type="number" id="interval" name="interval" value="{{ sim_status['interval']|int if sim_status['interval'] else 5 }}" min="1" max="3600" step="1" required>
+      </div>
+      <button type="submit">Ligar Simulador</button>
+    </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>Injeção de Anomalias</h3>
+  {% if active_machines %}
+  <form method="post" action="{{ url_for('simulator_anomalies') }}" class="grid">
+    <div>
+      <label for="machine">Máquina</label>
+      <select id="machine" name="machine" required>
+        {% for m in active_machines %}
+          <option value="{{ m['code'] }}">{{ m['code'] }} - {{ m['name'] }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="type">Tipo de Anomalia</label>
+      <select id="type" name="type" required>
+        <option value="sobrecarga">Sobrecarga (+38%)</option>
+        <option value="pico">Pico (Spike)</option>
+        <option value="congelado">Sensor Congelado</option>
+        <option value="degradacao">Degradação Progressiva</option>
+      </select>
+    </div>
+    <div>
+      <label for="mode">Duração por</label>
+      <select id="mode" name="mode" required>
+        <option value="count">Número de leituras</option>
+        <option value="duration">Tempo (segundos)</option>
+      </select>
+    </div>
+    <div>
+      <label for="value">Valor</label>
+      <input type="number" id="value" name="value" value="5" min="1" step="1" required>
+    </div>
+    <div>
+      <button type="submit">Aplicar Anomalia</button>
+    </div>
+  </form>
+  {% else %}
+    <p class="muted">Cadastre uma máquina ativa para aplicar anomalias.</p>
+  {% endif %}
+
+  {% set anomalies = sim_status.get('active_anomalies') or {} %}
+  {% if anomalies %}
+  <h4 style="margin-top:20px; margin-bottom:10px;">Anomalias Ativas ({{ anomalies|length }})</h4>
+  <table>
+    <thead>
+      <tr>
+        <th>Máquina</th>
+        <th>Tipo</th>
+        <th>Modo / Restante</th>
+        <th>Ação</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m_code, cfg in anomalies.items() %}
+      <tr>
+        <td><code>{{ m_code }}</code></td>
+        <td><span class="badge admin">{{ cfg['type'] }}</span></td>
+        <td>
+          {% if cfg['mode'] == 'count' %}
+            {{ cfg['remaining'] }} leitura(s) restante(s)
+          {% else %}
+            {{ cfg['remaining_seconds'] }}s restantes (até {{ cfg['expires_at'] }})
+          {% endif %}
+        </td>
+        <td>
+          <form method="post" action="{{ url_for('simulator_anomalies_clear') }}">
+            <input type="hidden" name="machine" value="{{ m_code }}">
+            <button type="submit" class="btn-sm btn-danger">Remover</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>Integração via API HTTP</h3>
+  <p class="muted" style="margin-top:0;">
+    Endpoints disponíveis usando o cabeçalho <code>X-API-Key</code> (variável de ambiente <code>API_KEY</code>):
+  </p>
+  <ul class="muted" style="margin-bottom:0; padding-left:20px;">
+    <li><code>GET {{ api_base }}/api/machines</code> — lista máquinas ativas</li>
+    <li><code>GET {{ api_base }}/api/machines/&lt;id_ou_codigo&gt;/latest</code> — última leitura de cada parâmetro</li>
+    <li><code>GET {{ api_base }}/api/machines/&lt;id_ou_codigo&gt;/readings?limit=100</code> — histórico de leituras (aceita <code>limit</code> e <code>metric</code>)</li>
+    <li><code>POST {{ api_base }}/api/readings</code> — envia novo lote de leituras</li>
+  </ul>
+</div>
+{% endblock %}

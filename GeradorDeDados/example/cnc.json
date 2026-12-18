@@ -1,0 +1,33 @@
+{
+    "data": {
+        "machine": "TORNO-CNC-01",
+        "readings": {
+            "corrente": {
+                "source": "SENSOR_SIMULADO",
+                "timestamp": "2026-12-18T13:01:36.445490+00:00",
+                "unit": "A",
+                "value": 5.7
+            },
+            "rotacao": {
+                "source": "SENSOR_SIMULADO",
+                "timestamp": "2026-12-18T13:01:36.445490+00:00",
+                "unit": "rpm",
+                "value": 1516.25
+            },
+            "temperatura": {
+                "source": "SENSOR_SIMULADO",
+                "timestamp": "2026-12-18T13:01:36.445490+00:00",
+                "unit": "°C",
+                "value": 42.09
+            },
+            "vibracao": {
+                "source": "SENSOR_SIMULADO",
+                "timestamp": "2026-12-18T13:01:36.445490+00:00",
+                "unit": "mm/s",
+                "value": 2.7
+            }
+        }
+    },
+    "meta": {},
+    "success": true
+}

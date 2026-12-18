@@ -1,0 +1,517 @@
+{% extends "base.html" %}
+{% block title %}{{ machine['code'] }} - Detalhes{% endblock %}
+{% block content %}
+<style>
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .kpi-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--primary);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .kpi-title { font-size: 12px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+  .kpi-value { font-size: 24px; font-weight: 700; margin: 4px 0; color: var(--text); }
+  .kpi-unit { font-size: 14px; font-weight: 500; color: var(--muted); }
+  .kpi-stats { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+  .chart-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chart-tab {
+    background: #f3f4f6;
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .chart-tab.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .chart-wrap { position: relative; width: 100%; overflow-x: auto; }
+  .chart-tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: #111827;
+    color: #fff;
+    padding: 5px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    display: none;
+    white-space: nowrap;
+  }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .toolbar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .toolbar label {
+    display: inline;
+    margin: 0 4px 0 0;
+    font-size: 12px;
+  }
+  .toolbar select {
+    width: auto;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+</style>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <div>
+      <h2 style="margin-bottom:4px;">{{ machine['name'] }} (<code>{{ machine['code'] }}</code>)</h2>
+      <p class="muted" style="margin:0;">
+        Setor: <strong>{{ machine['sector_name'] }}</strong> |
+        Unidade: <strong>{{ machine['unit_name'] }} ({{ machine['state_name'] }} - {{ machine['state_code'] }})</strong> |
+        Tipo: {{ machine['type_name'] or '-' }} |
+        Localização: {{ machine['location'] or '-' }}
+      </p>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <a href="{{ url_for('dashboard') }}" class="muted">← Voltar</a>
+    </div>
+  </div>
+</div>
+
+{% set api_base = request.host_url.rstrip('/') %}
+<div class="card">
+  <h3 style="margin-bottom:8px;">Endpoints da API</h3>
+  <ul style="margin:0 0 8px; padding-left:20px; font-size:14px;">
+    <li style="margin-bottom:4px;">
+      <strong>GET</strong>
+      <a href="{{ url_for('api_machine_latest', machine_ref=machine['code']) }}" target="_blank">
+        <code>{{ api_base }}/api/machines/{{ machine['code'] }}/latest</code>
+      </a>
+      <span class="muted">— última leitura de cada parâmetro</span>
+    </li>
+    <li style="margin-bottom:4px;">
+      <strong>GET</strong>
+      <a href="{{ url_for('api_machine_readings', machine_ref=machine['code'], limit=100) }}" target="_blank">
+        <code>{{ api_base }}/api/machines/{{ machine['code'] }}/readings?limit=100</code>
+      </a>
+      <span class="muted">— últimas 100 leituras (aceita <code>limit</code> e <code>metric</code>)</span>
+    </li>
+    <li>
+      <strong>POST</strong>
+      <code>{{ api_base }}/api/readings</code>
+      <span class="muted">— enviar nova leitura</span>
+    </li>
+  </ul>
+  <p class="muted" style="margin:0; font-size:12px;">
+    No navegador, os links GET funcionam com sua sessão ativa. Em chamadas externas (curl/scripts), envie o cabeçalho <code>X-API-Key</code>.
+  </p>
+</div>
+
+<div id="kpiGrid" class="kpi-grid" {% if not metric_summaries %}style="display:none;"{% endif %}>
+  {% for m in metric_summaries %}
+  <div class="kpi-card">
+    <div class="kpi-title">{{ m['name'] }}</div>
+    <div class="kpi-value">
+      {{ m['latest_val'] }} <span class="kpi-unit">{{ m['unit'] }}</span>
+    </div>
+    <div class="kpi-stats">
+      <span>Mín: <strong>{{ m['min_val'] }}</strong></span>
+      <span>Méd: <strong>{{ m['avg_val'] }}</strong></span>
+      <span>Máx: <strong>{{ m['max_val'] }}</strong></span>
+      <span>({{ m['total'] }} leituras)</span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div id="chartCard" class="card" {% if not metric_summaries %}style="display:none;"{% endif %}>
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+    <h3 style="margin:0;">Evolução Temporal</h3>
+    <div class="chart-tabs" id="chartTabs"></div>
+  </div>
+  <div class="chart-wrap">
+    <svg id="metricChart" viewBox="0 0 860 250" style="width:100%; height:250px; display:block;"></svg>
+    <div id="chartTooltip" class="chart-tooltip"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+    <div>
+      <h3 id="groupedCount" style="margin:0;">Histórico de Coletas ({{ grouped_rows|length }})</h3>
+      <span id="lastUpdated" class="muted" style="font-size:12px;">Atualizado às {{ updated_at }}</span>
+    </div>
+    <div class="toolbar">
+      <div>
+        <label for="limitSelect">Exibir:</label>
+        <select id="limitSelect">
+          {% for opt in [10, 20, 50, 100, 200, 500] %}
+            <option value="{{ opt }}" {% if limit == opt %}selected{% endif %}>{{ opt }} coletas</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="refreshSelect">Atualização:</label>
+        <select id="refreshSelect">
+          <option value="0" {% if refresh == 0 %}selected{% endif %}>Desligada</option>
+          <option value="3" {% if refresh == 3 %}selected{% endif %}>3s</option>
+          <option value="5" {% if refresh == 5 %}selected{% endif %}>5s</option>
+          <option value="10" {% if refresh == 10 %}selected{% endif %}>10s</option>
+          <option value="30" {% if refresh == 30 %}selected{% endif %}>30s</option>
+          <option value="60" {% if refresh == 60 %}selected{% endif %}>60s</option>
+        </select>
+      </div>
+      <button type="button" id="refreshNowBtn" class="btn-sm btn-secondary">Atualizar</button>
+
+      <details class="edit-box">
+        <summary class="btn btn-sm">+ Leitura Manual</summary>
+        <form method="post" action="{{ url_for('add_reading', machine_id=machine['id']) }}" class="edit-panel">
+          <div style="margin-bottom:8px;">
+            <label>Métrica</label>
+            <select name="metric_id" required>
+              {% for mt in metrics %}
+                <option value="{{ mt['id'] }}">{{ mt['name'] }} ({{ mt['default_unit'] }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div style="margin-bottom:8px;">
+            <label>Valor</label>
+            <input type="text" name="value" required placeholder="42.5">
+          </div>
+          <div style="margin-bottom:8px;">
+            <label>Origem</label>
+            <input type="text" name="source" value="MANUAL">
+          </div>
+          <div style="margin-bottom:8px;">
+            <label>Timestamp (opcional)</label>
+            <input type="text" name="recorded_at" placeholder="Agora (UTC)">
+          </div>
+          <button type="submit" class="btn-sm">Salvar</button>
+        </form>
+      </details>
+
+      <details class="edit-box">
+        <summary class="btn btn-sm btn-secondary">+ Importar JSON</summary>
+        <form method="post" action="{{ url_for('import_machine_json_route', machine_id=machine['id']) }}" enctype="multipart/form-data" class="edit-panel" style="min-width:320px;">
+          <div style="margin-bottom:8px;">
+            <label>Arquivo JSON</label>
+            <input type="file" name="json_file" accept=".json,application/json">
+          </div>
+          <div style="margin-bottom:8px;">
+            <label>Ou cole o JSON</label>
+            <textarea name="json_payload" rows="4" placeholder='{"data": {"machine": "{{ machine["code"] }}", "readings": {...}}}'></textarea>
+          </div>
+          <button type="submit" class="btn-sm">Importar</button>
+        </form>
+      </details>
+    </div>
+  </div>
+
+  <div id="groupedTableWrap" {% if not grouped_rows %}style="display:none;"{% endif %}>
+    <table>
+      <thead id="groupedThead">
+        <tr>
+          <th>Data / Hora</th>
+          {% for col in grouped_columns %}
+            <th class="num">{{ col['name'] }} ({{ col['unit'] }})</th>
+          {% endfor %}
+          <th>Origem</th>
+        </tr>
+      </thead>
+      <tbody id="groupedTbody">
+        {% for row in grouped_rows %}
+        <tr>
+          <td><code>{{ row['formatted_at'] }}</code></td>
+          {% for col in grouped_columns %}
+            <td class="num">
+              {% if col['code'] in row['values'] %}
+                <strong>{{ row['values'][col['code']] }}</strong>
+              {% else %}
+                <span class="muted">-</span>
+              {% endif %}
+            </td>
+          {% endfor %}
+          <td><span class="badge" style="background:#f3f4f6; color:#374151;">{{ row['source'] }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <details style="margin-top:16px;">
+      <summary id="rawCount" class="muted" style="cursor:pointer;">Ver registros individuais brutos ({{ readings|length }})</summary>
+      <table style="margin-top:10px;">
+        <thead>
+          <tr>
+            <th>Timestamp ISO</th>
+            <th>Métrica</th>
+            <th class="num">Valor</th>
+            <th>Unidade</th>
+            <th>Origem</th>
+          </tr>
+        </thead>
+        <tbody id="rawTbody">
+          {% for r in readings %}
+          <tr>
+            <td><code>{{ r['recorded_at'] }}</code></td>
+            <td>{{ r['metric_name'] }} (<code>{{ r['metric_code'] }}</code>)</td>
+            <td class="num"><strong>{{ r['value'] }}</strong></td>
+            <td>{{ r['unit'] }}</td>
+            <td>{{ r['source'] }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  </div>
+
+  <p id="emptyState" class="muted" {% if grouped_rows %}style="display:none;"{% endif %}>
+    Nenhuma leitura registrada para esta máquina ainda.
+  </p>
+</div>
+
+<script>
+  (function () {
+    const dataUrl = "{{ url_for('machine_detail_data', machine_id=machine['id']) }}";
+    const limitSelect = document.getElementById("limitSelect");
+    const refreshSelect = document.getElementById("refreshSelect");
+    const refreshNowBtn = document.getElementById("refreshNowBtn");
+    const lastUpdatedEl = document.getElementById("lastUpdated");
+    const kpiGrid = document.getElementById("kpiGrid");
+    const chartCard = document.getElementById("chartCard");
+    const tabsEl = document.getElementById("chartTabs");
+    const svg = document.getElementById("metricChart");
+    const tooltip = document.getElementById("chartTooltip");
+    const groupedCountEl = document.getElementById("groupedCount");
+    const groupedTableWrap = document.getElementById("groupedTableWrap");
+    const groupedThead = document.getElementById("groupedThead");
+    const groupedTbody = document.getElementById("groupedTbody");
+    const rawCountEl = document.getElementById("rawCount");
+    const rawTbody = document.getElementById("rawTbody");
+    const emptyState = document.getElementById("emptyState");
+
+    let seriesMap = {{ chart_series_json|safe }};
+    let activeMetricKey = Object.keys(seriesMap)[0] || null;
+    let refreshTimer = null;
+    let inFlight = false;
+
+    function esc(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function renderChart(metricKey) {
+      const series = seriesMap[metricKey];
+      if (!series || !series.points || !series.points.length) {
+        svg.innerHTML = "";
+        return;
+      }
+      activeMetricKey = metricKey;
+      const pts = series.points;
+      const W = 860, H = 250;
+      const pad = { top: 20, right: 24, bottom: 36, left: 60 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const values = pts.map(p => p.value);
+      let minV = Math.min(...values);
+      let maxV = Math.max(...values);
+      if (minV === maxV) { minV -= 1; maxV += 1; }
+      const margin = (maxV - minV) * 0.12;
+      minV -= margin;
+      maxV += margin;
+
+      const xFor = i => pad.left + (pts.length === 1 ? plotW / 2 : (i / (pts.length - 1)) * plotW);
+      const yFor = v => pad.top + plotH - ((v - minV) / (maxV - minV)) * plotH;
+
+      let html = "";
+      for (let t = 0; t <= 4; t++) {
+        const val = minV + (t / 4) * (maxV - minV);
+        const y = yFor(val);
+        html += `<line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="#e5e7eb" stroke-dasharray="3,3" />`;
+        html += `<text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#6b7280">${val.toFixed(2)}</text>`;
+      }
+
+      const coords = pts.map((p, i) => [xFor(i), yFor(p.value)]);
+      if (coords.length > 1) {
+        const linePath = coords.map((c, i) => (i === 0 ? "M" : "L") + c[0].toFixed(1) + "," + c[1].toFixed(1)).join(" ");
+        const areaPath = `${linePath} L${coords[coords.length - 1][0].toFixed(1)},${pad.top + plotH} L${coords[0][0].toFixed(1)},${pad.top + plotH} Z`;
+        html += `<path d="${areaPath}" fill="rgba(37, 99, 235, 0.10)" />`;
+        html += `<path d="${linePath}" fill="none" stroke="#2563eb" stroke-width="2.5" />`;
+      }
+
+      coords.forEach((c, i) => {
+        const p = pts[i];
+        html += `<circle cx="${c[0]}" cy="${c[1]}" r="4.5" fill="#2563eb" stroke="#fff" stroke-width="1.5" data-idx="${i}" style="cursor:pointer;" />`;
+        if (i === 0 || i === pts.length - 1 || (pts.length > 4 && i === Math.floor(pts.length / 2))) {
+          const shortTime = p.label.split(" ")[1] || p.label;
+          html += `<text x="${c[0]}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#6b7280">${esc(shortTime)}</text>`;
+        }
+      });
+
+      svg.innerHTML = html;
+
+      svg.querySelectorAll("circle").forEach(circle => {
+        circle.addEventListener("mouseenter", () => {
+          const p = pts[Number(circle.dataset.idx)];
+          tooltip.innerHTML = `<strong>${esc(p.value)} ${esc(series.unit)}</strong><br>${esc(p.label)}`;
+          tooltip.style.display = "block";
+          const rect = svg.getBoundingClientRect();
+          const cRect = circle.getBoundingClientRect();
+          tooltip.style.left = `${cRect.left - rect.left + 10}px`;
+          tooltip.style.top = `${cRect.top - rect.top - 36}px`;
+        });
+        circle.addEventListener("mouseleave", () => {
+          tooltip.style.display = "none";
+        });
+      });
+    }
+
+    function renderChartTabs() {
+      const keys = Object.keys(seriesMap);
+      tabsEl.innerHTML = "";
+      if (!keys.length) {
+        chartCard.style.display = "none";
+        svg.innerHTML = "";
+        return;
+      }
+      chartCard.style.display = "";
+      if (!activeMetricKey || !seriesMap[activeMetricKey]) {
+        activeMetricKey = keys[0];
+      }
+      keys.forEach(k => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chart-tab" + (k === activeMetricKey ? " active" : "");
+        btn.textContent = `${seriesMap[k].name} (${seriesMap[k].unit})`;
+        btn.addEventListener("click", () => {
+          tabsEl.querySelectorAll(".chart-tab").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          renderChart(k);
+        });
+        tabsEl.appendChild(btn);
+      });
+      renderChart(activeMetricKey);
+    }
+
+    function renderAll(data) {
+      const summaries = data.metric_summaries || [];
+      const rows = data.grouped_rows || [];
+      const cols = data.grouped_columns || [];
+      const raw = data.readings || [];
+
+      if (summaries.length) {
+        kpiGrid.style.display = "";
+        kpiGrid.innerHTML = summaries.map(m => `
+          <div class="kpi-card">
+            <div class="kpi-title">${esc(m.name)}</div>
+            <div class="kpi-value">${esc(m.latest_val)} <span class="kpi-unit">${esc(m.unit)}</span></div>
+            <div class="kpi-stats">
+              <span>Mín: <strong>${esc(m.min_val)}</strong></span>
+              <span>Méd: <strong>${esc(m.avg_val)}</strong></span>
+              <span>Máx: <strong>${esc(m.max_val)}</strong></span>
+              <span>(${esc(m.total)} leituras)</span>
+            </div>
+          </div>
+        `).join("");
+      } else {
+        kpiGrid.style.display = "none";
+        kpiGrid.innerHTML = "";
+      }
+
+      seriesMap = data.chart_series || {};
+      renderChartTabs();
+
+      groupedCountEl.textContent = `Histórico de Coletas (${rows.length})`;
+      lastUpdatedEl.textContent = `Atualizado às ${data.updated_at || ""}`;
+
+      if (rows.length) {
+        groupedTableWrap.style.display = "";
+        emptyState.style.display = "none";
+
+        groupedThead.innerHTML = `<tr><th>Data / Hora</th>${cols.map(c => `<th class="num">${esc(c.name)} (${esc(c.unit)})</th>`).join("")}<th>Origem</th></tr>`;
+        groupedTbody.innerHTML = rows.map(row => {
+          const cells = cols.map(c => {
+            const val = row.values && Object.prototype.hasOwnProperty.call(row.values, c.code)
+              ? `<strong>${esc(row.values[c.code])}</strong>`
+              : `<span class="muted">-</span>`;
+            return `<td class="num">${val}</td>`;
+          }).join("");
+          return `<tr><td><code>${esc(row.formatted_at)}</code></td>${cells}<td><span class="badge" style="background:#f3f4f6; color:#374151;">${esc(row.source)}</span></td></tr>`;
+        }).join("");
+
+        rawCountEl.textContent = `Ver registros individuais brutos (${raw.length})`;
+        rawTbody.innerHTML = raw.map(r => `
+          <tr>
+            <td><code>${esc(r.recorded_at)}</code></td>
+            <td>${esc(r.metric_name)} (<code>${esc(r.metric_code)}</code>)</td>
+            <td class="num"><strong>${esc(r.value)}</strong></td>
+            <td>${esc(r.unit)}</td>
+            <td>${esc(r.source)}</td>
+          </tr>
+        `).join("");
+      } else {
+        groupedTableWrap.style.display = "none";
+        emptyState.style.display = "";
+      }
+    }
+
+    function syncUrl() {
+      const url = new URL(window.location.href);
+      url.searchParams.set("limit", limitSelect.value);
+      url.searchParams.set("refresh", refreshSelect.value);
+      window.history.replaceState({}, "", url.toString());
+    }
+
+    async function refreshData() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const resp = await fetch(`${dataUrl}?limit=${encodeURIComponent(limitSelect.value)}`, {
+          cache: "no-store",
+        });
+        if (!resp.ok) return;
+        const payload = await resp.json();
+        if (payload && payload.success) {
+          renderAll(payload);
+        }
+      } catch (_err) {
+        // Silencia erro transitório de rede durante polling
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    function restartTimer() {
+      if (refreshTimer) {
+        clearInterval(refreshTimer);
+        refreshTimer = null;
+      }
+      const sec = Number(refreshSelect.value);
+      if (sec > 0) {
+        refreshTimer = setInterval(refreshData, sec * 1000);
+      }
+    }
+
+    limitSelect.addEventListener("change", () => {
+      syncUrl();
+      refreshData();
+    });
+    refreshSelect.addEventListener("change", () => {
+      syncUrl();
+      restartTimer();
+    });
+    refreshNowBtn.addEventListener("click", refreshData);
+
+    renderChartTabs();
+    restartTimer();
+  })();
+</script>
+{% endblock %}

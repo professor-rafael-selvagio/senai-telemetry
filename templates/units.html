@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Unidades - Administração{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Cadastrar Unidade</h2>
+  <form method="post" action="{{ url_for('units') }}" class="grid">
+    <div>
+      <label for="state_id">Estado</label>
+      <select id="state_id" name="state_id" required>
+        {% for st in states %}
+          <option value="{{ st['id'] }}">{{ st['name'] }} ({{ st['code'] }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="code">Código</label>
+      <input type="text" id="code" name="code" required placeholder="UNI-03">
+    </div>
+    <div>
+      <label for="name">Nome</label>
+      <input type="text" id="name" name="name" required placeholder="Unidade Técnica Norte">
+    </div>
+    <div>
+      <label for="city">Cidade</label>
+      <input type="text" id="city" name="city" placeholder="Sorocaba">
+    </div>
+    <div>
+      <button type="submit">Salvar Unidade</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Unidades Cadastradas ({{ units|length }})</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Código</th>
+        <th>Nome</th>
+        <th>Cidade</th>
+        <th>Estado</th>
+        <th>Setores</th>
+        <th>Usuários</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in units %}
+      <tr>
+        <td><code>{{ u['code'] }}</code></td>
+        <td>{{ u['name'] }}</td>
+        <td>{{ u['city'] or '-' }}</td>
+        <td>{{ u['state_name'] }} (<code>{{ u['state_code'] }}</code>)</td>
+        <td>{{ u['sector_count'] }}</td>
+        <td>{{ u['user_count'] }}</td>
+        <td>
+          <div class="actions">
+            <details class="edit-box">
+              <summary class="btn btn-sm btn-secondary">Editar</summary>
+              <form method="post" action="{{ url_for('edit_unit', unit_id=u['id']) }}" class="edit-panel">
+                <div style="margin-bottom:8px;">
+                  <label>Estado</label>
+                  <select name="state_id" required>
+                    {% for st in states %}
+                      <option value="{{ st['id'] }}" {% if st['id'] == u['state_id'] %}selected{% endif %}>{{ st['name'] }} ({{ st['code'] }})</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>Código</label>
+                  <input type="text" name="code" value="{{ u['code'] }}" required>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>Nome</label>
+                  <input type="text" name="name" value="{{ u['name'] }}" required>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>Cidade</label>
+                  <input type="text" name="city" value="{{ u['city'] or '' }}">
+                </div>
+                <button type="submit" class="btn-sm">Salvar</button>
+              </form>
+            </details>
+            <form method="post" action="{{ url_for('delete_unit', unit_id=u['id']) }}" onsubmit="return confirm('Excluir unidade {{ u['code'] }}?');">
+              <button type="submit" class="btn-sm btn-danger">Excluir</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

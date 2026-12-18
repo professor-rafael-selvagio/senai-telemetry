@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Monitoramento de Máquinas{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --sidebar: #111827;
+      --sidebar-text: #d1d5db;
+      --sidebar-active: #2563eb;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --success: #16a34a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+    .sidebar {
+      width: 240px;
+      flex-shrink: 0;
+      background: var(--sidebar);
+      color: var(--sidebar-text);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 14px;
+    }
+    .sidebar-brand {
+      color: #fff;
+      font-weight: 700;
+      font-size: 16px;
+      padding: 0 10px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 16px;
+    }
+    .sidebar-section {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #9ca3af;
+      padding: 14px 10px 6px;
+    }
+    .sidebar a {
+      display: block;
+      color: var(--sidebar-text);
+      text-decoration: none;
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+    .sidebar a:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+    .sidebar a.active {
+      background: var(--sidebar-active);
+      color: #fff;
+      font-weight: 600;
+    }
+    .sidebar-sub a {
+      padding-left: 22px;
+      font-size: 13px;
+    }
+    .sidebar-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 14px;
+      font-size: 13px;
+    }
+    .main {
+      flex: 1;
+      padding: 24px;
+      min-width: 0;
+    }
+    .container { max-width: 1050px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    h1, h2, h3 { margin-top: 0; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge.admin { background: #fee2e2; color: #991b1b; }
+    .badge.operador { background: #dcfce7; color: #166534; }
+    .flash {
+      padding: 10px 14px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      background: #eff6ff;
+    }
+    .flash.error { background: #fef2f2; border-color: #fecaca; color: var(--danger); }
+    .flash.success { background: #f0fdf4; border-color: #bbf7d0; color: var(--success); }
+    form.grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    button, .btn {
+      display: inline-block;
+      padding: 8px 14px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      text-decoration: none;
+    }
+    button:hover, .btn:hover { background: var(--primary-hover); }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+    .btn-secondary { background: #4b5563; }
+    .btn-secondary:hover { background: #374151; }
+    .btn-danger { background: var(--danger); }
+    .btn-danger:hover { background: #b91c1c; }
+    .actions { display: flex; gap: 6px; align-items: flex-start; flex-wrap: wrap; }
+    details.edit-box summary {
+      list-style: none;
+      cursor: pointer;
+    }
+    details.edit-box summary::-webkit-details-marker { display: none; }
+    details.edit-box[open] .edit-panel {
+      margin-top: 8px;
+      padding: 12px;
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      min-width: 260px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+    .muted { color: var(--muted); font-size: 13px; }
+    code { background: #f3f4f6; padding: 2px 5px; border-radius: 4px; font-size: 12px; }
+    @media (max-width: 768px) {
+      .layout { flex-direction: column; }
+      .sidebar { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  {% if g.user %}
+  <div class="layout">
+    <aside class="sidebar">
+      <div>
+        <div class="sidebar-brand">Monitoramento</div>
+        <nav>
+          {% if g.user['role'] == 'admin' %}
+            <a href="{{ url_for('states') }}" class="{% if request.endpoint == 'states' %}active{% endif %}">Estado</a>
+            <a href="{{ url_for('units') }}" class="{% if request.endpoint == 'units' %}active{% endif %}">Unidade</a>
+            <a href="{{ url_for('sectors') }}" class="{% if request.endpoint == 'sectors' %}active{% endif %}">Setor</a>
+          {% endif %}
+          <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint in ('dashboard', 'machine_detail') %}active{% endif %}">Máquina</a>
+
+          {% if g.user['role'] == 'admin' %}
+            <div class="sidebar-section">Gerenciar</div>
+            <div class="sidebar-sub">
+              <a href="{{ url_for('users') }}" class="{% if request.endpoint == 'users' %}active{% endif %}">Usuários</a>
+              <a href="{{ url_for('audit_logs') }}" class="{% if request.endpoint == 'audit_logs' %}active{% endif %}">Logs</a>
+              <a href="{{ url_for('simulator') }}" class="{% if request.endpoint == 'simulator' %}active{% endif %}">Simulador</a>
+            </div>
+          {% endif %}
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div style="color:#fff; font-weight:600;">{{ g.user['name'] }}</div>
+        {% if g.user['unit_name'] %}
+          <div style="font-size:12px; color:#9ca3af; margin-bottom:6px;">{{ g.user['unit_name'] }} ({{ g.user['state_code'] }})</div>
+        {% endif %}
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
+          <span class="badge {{ g.user['role'] }}">{{ g.user['role'] }}</span>
+          <a href="{{ url_for('logout') }}" style="padding:4px 8px; margin:0; font-size:13px;">Sair</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}
+            <div class="flash {{ category }}">{{ message }}</div>
+          {% endfor %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+  {% else %}
+  <div class="container" style="padding: 24px 16px;">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="flash {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% block content_public %}{% endblock %}
+  </div>
+  {% endif %}
+</body>
+</html>

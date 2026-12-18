@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Logs de Auditoria{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <h2 style="margin:0;">Logs de Auditoria</h2>
+    <form method="get" style="display:flex; gap:8px; align-items:center;">
+      <select name="action">
+        <option value="">Todas as ações</option>
+        {% for act in actions %}
+          <option value="{{ act }}" {% if act == action_filter %}selected{% endif %}>{{ act }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Filtrar</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <table>
+    <thead>
+      <tr>
+        <th>Data/Hora (UTC)</th>
+        <th>Usuário</th>
+        <th>Ação</th>
+        <th>Entidade</th>
+        <th>ID</th>
+        <th>IP</th>
+        <th>Detalhes</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for log in logs %}
+      <tr>
+        <td><code>{{ log['created_at'] }}</code></td>
+        <td>{{ log['user_email'] or '-' }}</td>
+        <td><code>{{ log['action'] }}</code></td>
+        <td>{{ log['entity_type'] }}</td>
+        <td>{{ log['entity_id'] or '-' }}</td>
+        <td>{{ log['ip_address'] or '-' }}</td>
+        <td><code>{{ log['details'] }}</code></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

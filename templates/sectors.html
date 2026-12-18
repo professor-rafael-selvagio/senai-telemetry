@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Setores - Administração{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Cadastrar Setor</h2>
+  <form method="post" class="grid">
+    <div>
+      <label for="unit_id">Unidade</label>
+      <select id="unit_id" name="unit_id" required>
+        {% for u in units %}
+          <option value="{{ u['id'] }}">{{ u['name'] }} ({{ u['state_code'] }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="code">Código</label>
+      <input type="text" id="code" name="code" required placeholder="CALDEIRARIA">
+    </div>
+    <div>
+      <label for="name">Nome</label>
+      <input type="text" id="name" name="name" required placeholder="Caldeiraria">
+    </div>
+    <div>
+      <button type="submit">Salvar Setor</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Setores Cadastrados ({{ sectors|length }})</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Unidade</th>
+        <th>Código</th>
+        <th>Nome</th>
+        <th>Máquinas</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for sc in sectors %}
+      <tr>
+        <td><code title="{{ sc['unit_name'] }}">{{ sc['unit_code'] }}</code></td>
+        <td><code>{{ sc['code'] }}</code></td>
+        <td>{{ sc['name'] }}</td>
+        <td>{{ sc['machine_count'] }}</td>
+        <td>
+          <div class="actions">
+            <details class="edit-box">
+              <summary class="btn btn-sm btn-secondary">Editar</summary>
+              <form method="post" action="{{ url_for('edit_sector', sector_id=sc['id']) }}" class="edit-panel">
+                <div style="margin-bottom:8px;">
+                  <label>Unidade</label>
+                  <select name="unit_id" required>
+                    {% for u in units %}
+                      <option value="{{ u['id'] }}" {% if u['id'] == sc['unit_id'] %}selected{% endif %}>{{ u['name'] }} ({{ u['state_code'] }})</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>Código</label>
+                  <input type="text" name="code" value="{{ sc['code'] }}" required>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>Nome</label>
+                  <input type="text" name="name" value="{{ sc['name'] }}" required>
+                </div>
+                <button type="submit" class="btn-sm">Salvar</button>
+              </form>
+            </details>
+            <form method="post" action="{{ url_for('delete_sector', sector_id=sc['id']) }}" onsubmit="return confirm('Excluir setor {{ sc['code'] }}?');">
+              <button type="submit" class="btn-sm btn-danger">Excluir</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

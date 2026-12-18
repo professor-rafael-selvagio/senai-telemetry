@@ -1,0 +1,321 @@
+import json
+import os
+import sqlite3
+from pathlib import Path
+from typing import Any
+from werkzeug.security import generate_password_hash
+
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except ImportError:
+    pass
+
+try:
+    import psycopg2
+    import psycopg2.extras
+except ImportError:
+    psycopg2 = None  # type: ignore[assignment]
+
+BASE_DIR = Path(__file__).resolve().parent
+DB_PATH = Path(os.environ.get("APP_DB_PATH", BASE_DIR / "monitoramento.db"))
+SCHEMA_PATH = BASE_DIR / "schema.sql"
+SCHEMA_POSTGRES_PATH = BASE_DIR / "schema_postgres.sql"
+
+DEFAULT_METRICS = [
+    ("corrente", "Corrente Elétrica", "A"),
+    ("temperatura", "Temperatura", "°C"),
+    ("vibracao", "Vibração", "mm/s"),
+    ("rotacao", "Rotação", "rpm"),
+    ("potencia", "Potência", "kW"),
+    ("pressao", "Pressão", "bar"),
+    ("vazao", "Vazão", "L/min"),
+    ("ciclos", "Ciclos", "un"),
+    ("velocidade", "Velocidade", "m/s"),
+    ("tempo_ciclo", "Tempo de Ciclo", "s"),
+]
+
+DEFAULT_MACHINE_TYPES = [
+    ("BOMBA", "Bomba", "Bomba hidráulica/centrífuga"),
+    ("CENTRO_USINAGEM", "Centro de Usinagem", "Centro de usinagem CNC"),
+    ("TORNO_CNC", "Torno CNC", "Torno de comando numérico"),
+    ("COMPRESSOR", "Compressor", "Compressor de ar"),
+    ("ESTEIRA", "Esteira", "Esteira transportadora"),
+    ("FURADEIRA", "Furadeira", "Furadeira industrial"),
+    ("MOTOR_ELETRICO", "Motor Elétrico", "Motor elétrico trifásico"),
+    ("ROBO_INDUSTRIAL", "Robô Industrial", "Braço robótico industrial"),
+]
+
+
+class DBConnection:
+    """Wrapper mínimo que unifica sqlite3 e psycopg2 (PostgreSQL / Supabase)."""
+
+    def __init__(self, conn: Any, *, is_postgres: bool) -> None:
+        self._conn = conn
+        self.is_postgres = is_postgres
+
+    def execute(self, sql: str, params: tuple | list = ()):
+        if self.is_postgres:
+            pg_sql = sql.replace("?", "%s")
+            cur = self._conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+            cur.execute(pg_sql, params or None)
+            return cur
+        return self._conn.execute(sql, params)
+
+    def executescript(self, sql: str) -> None:
+        if self.is_postgres:
+            cur = self._conn.cursor()
+            cur.execute(sql)
+            cur.close()
+        else:
+            self._conn.executescript(sql)
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def rollback(self) -> None:
+        self._conn.rollback()
+
+    def close(self) -> None:
+        self._conn.close()
+
+
+def _resolve_database_url(db_path: Path | str | None = None) -> str | None:
+    if isinstance(db_path, str) and db_path.startswith(("postgres://", "postgresql://")):
+        return db_path
+    if db_path is not None:
+        return None
+    url = (os.environ.get("DATABASE_URL") or "").strip()
+    return url if url.startswith(("postgres://", "postgresql://")) else None
+
+
+def get_connection(db_path: Path | str | None = None) -> DBConnection:
+    pg_url = _resolve_database_url(db_path)
+    if pg_url:
+        if psycopg2 is None:
+            raise RuntimeError(
+                "DATABASE_URL está configurada, mas 'psycopg2' não está instalado. "
+                "Instale com: pip install psycopg2-binary"
+            )
+        kwargs: dict[str, Any] = {"connect_timeout": 10}
+        if "sslmode=" not in pg_url:
+            kwargs["sslmode"] = "require"
+        conn = psycopg2.connect(pg_url, **kwargs)
+        return DBConnection(conn, is_postgres=True)
+
+    target = Path(db_path) if db_path else DB_PATH
+    conn = sqlite3.connect(target, timeout=10.0)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA busy_timeout = 10000;")
+    return DBConnection(conn, is_postgres=False)
+
+
+def init_db(db_path: Path | str | None = None) -> None:
+    conn = get_connection(db_path)
+    try:
+        if conn.is_postgres:
+            schema_file = SCHEMA_POSTGRES_PATH
+        else:
+            conn.execute("PRAGMA journal_mode = WAL;")
+            schema_file = SCHEMA_PATH
+
+        with open(schema_file, "r", encoding="utf-8") as f:
+            conn.executescript(f.read())
+
+        _seed_initial_data(conn)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _seed_initial_data(conn: DBConnection) -> None:
+    # 1. Estado inicial apenas se a tabela estiver vazia
+    existing_states = conn.execute("SELECT COUNT(*) FROM states").fetchone()[0]
+    if existing_states == 0:
+        conn.execute(
+            "INSERT INTO states (code, name) VALUES (?, ?)",
+            ("SP", "São Paulo"),
+        )
+
+    # 2. Usuário administrador inicial apenas se não houver usuários
+    existing_users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    if existing_users == 0:
+        conn.execute(
+            """
+            INSERT INTO users (unit_id, name, email, password_hash, role)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                None,
+                "Administrador Geral",
+                "admin@unidade.local",
+                generate_password_hash("admin123"),
+                "admin",
+            ),
+        )
+
+    # 3. Tipos de máquina (catálogo)
+    for code, name, desc in DEFAULT_MACHINE_TYPES:
+        conn.execute(
+            """
+            INSERT INTO machine_types (code, name, description)
+            VALUES (?, ?, ?)
+            ON CONFLICT (code) DO NOTHING
+            """,
+            (code, name, desc),
+        )
+
+    # 4. Métricas (catálogo)
+    for code, name, unit in DEFAULT_METRICS:
+        conn.execute(
+            """
+            INSERT INTO metrics (code, name, default_unit)
+            VALUES (?, ?, ?)
+            ON CONFLICT (code) DO NOTHING
+            """,
+            (code, name, unit),
+        )
+
+
+def log_audit(
+    conn: DBConnection,
+    *,
+    user_id: int | None,
+    user_email: str | None,
+    action: str,
+    entity_type: str,
+    entity_id: str | int | None = None,
+    details: dict | None = None,
+    ip_address: str | None = None,
+    user_agent: str | None = None,
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO audit_logs (
+            user_id, user_email, action, entity_type, entity_id,
+            details, ip_address, user_agent
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            user_id,
+            user_email,
+            action,
+            entity_type,
+            str(entity_id) if entity_id is not None else None,
+            json.dumps(details or {}, ensure_ascii=False),
+            ip_address,
+            user_agent,
+        ),
+    )
+
+
+def ingest_machine_json(
+    conn: DBConnection,
+    payload: dict,
+    *,
+    sector_id: int,
+    user_id: int | None,
+    machine_id_override: int | None = None,
+) -> tuple[int, int]:
+    """Ingere um JSON no formato de GeradorDeDados/dados-paulo/*.json.
+
+    Retorna (machine_id, quantidade_leituras_inseridas).
+    """
+    data = payload.get("data")
+    if not isinstance(data, dict):
+        raise ValueError("JSON inválido: campo 'data' ausente.")
+
+    machine_code = (data.get("machine") or "").strip()
+    readings = data.get("readings")
+    if not isinstance(readings, dict) or not readings:
+        raise ValueError("JSON inválido: campo 'data.readings' vazio ou ausente.")
+
+    if machine_id_override is not None:
+        machine_row = conn.execute(
+            "SELECT id, sector_id FROM machines WHERE id = ?",
+            (machine_id_override,),
+        ).fetchone()
+        if not machine_row:
+            raise ValueError("Máquina não encontrada.")
+        machine_id = machine_row["id"]
+    else:
+        if not machine_code:
+            raise ValueError("JSON inválido: campo 'data.machine' ausente.")
+        machine_row = conn.execute(
+            "SELECT id FROM machines WHERE code = ?",
+            (machine_code,),
+        ).fetchone()
+        if machine_row:
+            machine_id = machine_row["id"]
+        else:
+            cur = conn.execute(
+                """
+                INSERT INTO machines (sector_id, code, name, created_by)
+                VALUES (?, ?, ?, ?)
+                RETURNING id
+                """,
+                (sector_id, machine_code, machine_code, user_id),
+            )
+            machine_id = cur.fetchone()["id"]
+
+    success_flag = bool(payload.get("success", True))
+    meta_json = json.dumps(payload.get("meta") or {}, ensure_ascii=False)
+    batch_cur = conn.execute(
+        """
+        INSERT INTO ingestion_batches (machine_id, uploaded_by, success, meta_json)
+        VALUES (?, ?, ?, ?)
+        RETURNING id
+        """,
+        (machine_id, user_id, success_flag, meta_json),
+    )
+    batch_id = batch_cur.fetchone()["id"]
+
+    inserted_count = 0
+    for metric_code, reading in readings.items():
+        if not isinstance(reading, dict):
+            continue
+        value = reading.get("value")
+        unit = reading.get("unit") or ""
+        source = reading.get("source") or "MANUAL"
+        recorded_at = reading.get("timestamp")
+        if value is None or not recorded_at:
+            continue
+
+        metric_row = conn.execute(
+            "SELECT id FROM metrics WHERE code = ?",
+            (metric_code,),
+        ).fetchone()
+        if metric_row:
+            metric_id = metric_row["id"]
+        else:
+            m_cur = conn.execute(
+                "INSERT INTO metrics (code, name, default_unit) VALUES (?, ?, ?) RETURNING id",
+                (metric_code, metric_code.replace("_", " ").title(), unit),
+            )
+            metric_id = m_cur.fetchone()["id"]
+
+        conn.execute(
+            """
+            INSERT INTO machine_metrics (machine_id, metric_id)
+            VALUES (?, ?)
+            ON CONFLICT (machine_id, metric_id) DO NOTHING
+            """,
+            (machine_id, metric_id),
+        )
+
+        r_cur = conn.execute(
+            """
+            INSERT INTO readings (
+                machine_id, metric_id, batch_id, value, unit, source, recorded_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (machine_id, metric_id, recorded_at, source) DO NOTHING
+            """,
+            (machine_id, metric_id, batch_id, float(value), unit, source, recorded_at),
+        )
+        inserted_count += r_cur.rowcount
+
+    return machine_id, inserted_count

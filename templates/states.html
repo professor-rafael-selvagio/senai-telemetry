@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Estados - Administração{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Cadastrar Estado</h2>
+  <form method="post" class="grid">
+    <div>
+      <label for="code">Sigla (UF)</label>
+      <input type="text" id="code" name="code" maxlength="2" required placeholder="RJ">
+    </div>
+    <div>
+      <label for="name">Nome do Estado</label>
+      <input type="text" id="name" name="name" required placeholder="Rio de Janeiro">
+    </div>
+    <div>
+      <button type="submit">Salvar Estado</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Estados Cadastrados ({{ states|length }})</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>UF</th>
+        <th>Nome</th>
+        <th>Unidades</th>
+        <th>Criado em</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for st in states %}
+      <tr>
+        <td><code>{{ st['code'] }}</code></td>
+        <td>{{ st['name'] }}</td>
+        <td>{{ st['unit_count'] }}</td>
+        <td>{{ st['created_at'] }}</td>
+        <td>
+          <div class="actions">
+            <details class="edit-box">
+              <summary class="btn btn-sm btn-secondary">Editar</summary>
+              <form method="post" action="{{ url_for('edit_state', state_id=st['id']) }}" class="edit-panel">
+                <div style="margin-bottom:8px;">
+                  <label>Sigla (UF)</label>
+                  <input type="text" name="code" maxlength="2" value="{{ st['code'] }}" required>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>Nome</label>
+                  <input type="text" name="name" value="{{ st['name'] }}" required>
+                </div>
+                <button type="submit" class="btn-sm">Salvar</button>
+              </form>
+            </details>
+            <form method="post" action="{{ url_for('delete_state', state_id=st['id']) }}" onsubmit="return confirm('Excluir estado {{ st['code'] }}?');">
+              <button type="submit" class="btn-sm btn-danger">Excluir</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

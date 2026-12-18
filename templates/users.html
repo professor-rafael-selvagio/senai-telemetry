@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Usuários - Administração{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Cadastrar Usuário</h2>
+  <form method="post" class="grid">
+    <div>
+      <label for="name">Nome</label>
+      <input type="text" id="name" name="name" required>
+    </div>
+    <div>
+      <label for="email">E-mail</label>
+      <input type="email" id="email" name="email" required>
+    </div>
+    <div>
+      <label for="password">Senha</label>
+      <input type="password" id="password" name="password" required>
+    </div>
+    <div>
+      <label for="role">Nível</label>
+      <select id="role" name="role" required>
+        <option value="operador">operador</option>
+        <option value="admin">admin</option>
+      </select>
+    </div>
+    <div>
+      <label for="unit_id">Unidade (obrigatório para operador)</label>
+      <select id="unit_id" name="unit_id">
+        <option value="">-- Nenhuma (Global) --</option>
+        {% for u in units %}
+          <option value="{{ u['id'] }}">{{ u['name'] }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <button type="submit">Criar Usuário</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Usuários ({{ users|length }})</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Nome</th>
+        <th>E-mail</th>
+        <th>Nível</th>
+        <th>Unidade</th>
+        <th>Criado em</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u['name'] }}</td>
+        <td><code>{{ u['email'] }}</code></td>
+        <td><span class="badge {{ u['role'] }}">{{ u['role'] }}</span></td>
+        <td>{{ u['unit_name'] or 'Global' }}</td>
+        <td>{{ u['created_at'] }}</td>
+        <td>
+          <div class="actions">
+            <details class="edit-box">
+              <summary class="btn btn-sm btn-secondary">Editar</summary>
+              <form method="post" action="{{ url_for('edit_user', user_id=u['id']) }}" class="edit-panel">
+                <div style="margin-bottom:8px;">
+                  <label>Nome</label>
+                  <input type="text" name="name" value="{{ u['name'] }}" required>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>E-mail</label>
+                  <input type="email" name="email" value="{{ u['email'] }}" required>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>Nova Senha (opcional)</label>
+                  <input type="password" name="password" placeholder="Manter atual">
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>Nível</label>
+                  <select name="role" required>
+                    <option value="operador" {% if u['role'] == 'operador' %}selected{% endif %}>operador</option>
+                    <option value="admin" {% if u['role'] == 'admin' %}selected{% endif %}>admin</option>
+                  </select>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label>Unidade</label>
+                  <select name="unit_id">
+                    <option value="">-- Nenhuma (Global) --</option>
+                    {% for un in units %}
+                      <option value="{{ un['id'] }}" {% if un['id'] == u['unit_id'] %}selected{% endif %}>{{ un['name'] }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <button type="submit" class="btn-sm">Salvar</button>
+              </form>
+            </details>
+            {% if u['id'] != g.user['id'] %}
+            <form method="post" action="{{ url_for('delete_user', user_id=u['id']) }}" onsubmit="return confirm('Excluir usuário {{ u['email'] }}?');">
+              <button type="submit" class="btn-sm btn-danger">Excluir</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
