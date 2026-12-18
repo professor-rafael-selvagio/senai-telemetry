@@ -1624,7 +1624,14 @@ def create_app(db_path: Path | str | None = None, auto_resume: bool | None = Non
 
     @app.route("/health", methods=["GET"])
     def health():
-        return jsonify({"service": "Senai Telemetry", "status": "ok"})
+        return jsonify(
+            {
+                "service": "Senai Telemetry",
+                "status": "ok",
+                "url": request.url,
+                "timestamp": datetime.now(SAO_PAULO_TZ).isoformat(),
+            }
+        )
 
     @app.route("/simulator")
     @role_required("admin")
