@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Histórico de Versões — SENAI Telemetry</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 16px;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .brand span { color: var(--primary); }
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      margin-left: 18px;
+    }
+    nav a:hover, nav a.active { color: var(--primary); }
+    .container { max-width: 900px; margin: 0 auto; padding: 36px 20px 60px; }
+    h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); margin: 0 0 32px; font-size: 15px; }
+    .release {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 22px 24px;
+      margin-bottom: 20px;
+    }
+    .release-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .version {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .meta {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-left: 8px;
+      vertical-align: middle;
+      background: #dbeafe;
+      color: #1e40af;
+    }
+    .badge.latest { background: #dcfce7; color: #166534; }
+    .badge.perf { background: #fef3c7; color: #92400e; }
+    ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+    li { margin-bottom: 6px; }
+    li strong { color: var(--text); }
+    code {
+      background: #f1f5f9;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: var(--text);
+    }
+    a.commit { color: var(--primary); text-decoration: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    a.commit:hover { text-decoration: underline; }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding-top: 16px;
+    }
+    footer a { color: var(--primary); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav-wrap">
+      <a class="brand" href="./index.html">SENAI <span>Telemetry</span></a>
+      <nav>
+        <a href="./index.html">Início</a>
+        <a href="./changelog.html" class="active">Histórico de Versões</a>
+        <a href="https://github.com/professor-rafael-selvagio/senai-telemetry" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1>Histórico de Versões</h1>
+    <p class="subtitle">Registro das entregas e evoluções do projeto <strong>senai-telemetry</strong>.</p>
+
+    <article class="release">
+      <div class="release-head">
+        <div>
+          <span class="version">v1.2.0</span>
+          <span class="badge latest">Atual</span>
+        </div>
+        <div class="meta">
+          18/12/2026 &bull;
+          <a class="commit" href="https://github.com/professor-rafael-selvagio/senai-telemetry/commit/bc8506d" target="_blank" rel="noopener">bc8506d</a>
+        </div>
+      </div>
+      <ul>
+        <li><strong>Persistência do estado do simulador:</strong> criada a tabela <code>simulator_state</code> (1 linha fixa <code>id = 1</code>) em SQLite e PostgreSQL/Supabase (com RLS habilitado).</li>
+        <li><strong>Retomada automática pós-deploy:</strong> ao reiniciar o Flask ou subir um novo deploy, o sistema lê o banco e religa automaticamente o simulador se ele estava ligado anteriormente (com atraso inicial de <code>1.5s</code> para aguardar a porta HTTP abrir).</li>
+        <li><strong>Auditoria e segurança no reload:</strong> adicionado evento <code>SIMULATOR_AUTO_RESUME</code> em <code>audit_logs</code> e proteção para não duplicar threads no processo watcher do reloader do Flask em modo <code>debug</code>.</li>
+        <li><strong>Porta configurável:</strong> <code>app.py</code> agora respeita a variável de ambiente <code>PORT</code> (padrão <code>5000</code>).</li>
+      </ul>
+    </article>
+
+    <article class="release">
+      <div class="release-head">
+        <div>
+          <span class="version">v1.1.0</span>
+          <span class="badge perf">Performance</span>
+        </div>
+        <div class="meta">
+          18/12/2026 &bull;
+          <a class="commit" href="https://github.com/professor-rafael-selvagio/senai-telemetry/commit/e3d2f73" target="_blank" rel="noopener">e3d2f73</a>
+        </div>
+      </div>
+      <ul>
+        <li><strong>Pool de conexões PostgreSQL:</strong> adicionado <code>ThreadedConnectionPool</code> em <code>db.py</code> para reutilizar conexões TLS com o Supabase, eliminando o overhead de reconexão por requisição.</li>
+        <li><strong>Inserção em lote:</strong> otimizada <code>ingest_machine_json()</code> usando <code>execute_values</code> (PostgreSQL) e <code>executemany</code> (SQLite), carregando o catálogo de métricas em uma única consulta.</li>
+        <li><strong>Intervalo sem deriva:</strong> loop do simulador corrigido para taxa fixa (<code>next_tick = cycle_start + interval</code>) e timeout HTTP elevado de <code>5s</code> para <code>15s</code>.</li>
+      </ul>
+    </article>
+
+    <article class="release">
+      <div class="release-head">
+        <div>
+          <span class="version">v1.0.0</span>
+          <span class="badge">Lançamento</span>
+        </div>
+        <div class="meta">
+          18/12/2026 &bull;
+          <a class="commit" href="https://github.com/professor-rafael-selvagio/senai-telemetry/commit/1a8068e" target="_blank" rel="noopener">1a8068e</a>
+        </div>
+      </div>
+      <ul>
+        <li><strong>Modelagem relacional e hierarquia:</strong> tabelas <code>states</code> &rarr; <code>units</code> &rarr; <code>sectors</code> &rarr; <code>machines</code>, <code>machine_types</code>, <code>metrics</code>, <code>machine_metrics</code>, <code>ingestion_batches</code>, <code>readings</code>, <code>users</code> e <code>audit_logs</code>.</li>
+        <li><strong>Migração para Supabase:</strong> suporte dual-backend (PostgreSQL via <code>DATABASE_URL</code> com <code>psycopg2</code> e fallback SQLite), <code>schema_postgres.sql</code> com RLS habilitado e script <code>migrate_to_supabase.py</code>.</li>
+        <li><strong>Autenticação e CRUD completo:</strong> login/logout com dois níveis (<code>admin</code> e <code>operador</code> com escopo de unidade), menu lateral e CRUD para todos os cadastros com trilha de auditoria.</li>
+        <li><strong>Visualização de dados:</strong> página da máquina com links clicáveis da API, cards de KPI, gráfico SVG interativo por métrica, tabela agrupada por coleta, ordenação por instante real em fusos mistos (<code>+00:00</code> e <code>-03:00</code>), filtro de quantidade e atualização automática via <code>fetch</code>.</li>
+        <li><strong>API REST:</strong> endpoints <code>/health</code>, <code>/api/machines</code>, <code>/api/machines/&lt;ref&gt;/latest</code>, <code>/api/machines/&lt;ref&gt;/readings?limit=100</code> e <code>/api/readings</code>.</li>
+        <li><strong>Simulador integrado:</strong> <code>SimulatorEngine</code> embutido no Flask em segundo plano (fuso UTC-3) com 8 perfis industriais e injeção de anomalias (<code>sobrecarga</code>, <code>pico</code>, <code>congelado</code>, <code>degradacao</code>) por número de leituras ou tempo.</li>
+      </ul>
+    </article>
+
+    <footer>
+      <a href="./index.html">&larr; Voltar para a página inicial</a>
+    </footer>
+  </main>
+</body>
+</html>

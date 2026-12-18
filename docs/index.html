@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SENAI Telemetry — Monitoramento Industrial</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --dark: #0f172a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .nav-wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 16px;
+      color: var(--text);
+      text-decoration: none;
+      letter-spacing: -0.02em;
+    }
+    .brand span { color: var(--primary); }
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      margin-left: 18px;
+    }
+    nav a:hover, nav a.active { color: var(--primary); }
+    .container { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+    .hero {
+      padding: 64px 0 48px;
+      text-align: center;
+    }
+    .pill {
+      display: inline-block;
+      background: #dbeafe;
+      color: #1e40af;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: clamp(2rem, 4.5vw, 3rem);
+      line-height: 1.15;
+      margin: 0 0 16px;
+      letter-spacing: -0.03em;
+    }
+    .hero p {
+      max-width: 660px;
+      margin: 0 auto 28px;
+      color: var(--muted);
+      font-size: 17px;
+    }
+    .cta {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-block;
+      padding: 11px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover { background: #f1f5f9; }
+    section { padding: 28px 0; }
+    h2 {
+      font-size: 22px;
+      margin: 0 0 16px;
+      letter-spacing: -0.02em;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: #f1f5f9;
+      font-size: 12px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    tr:last-child td { border-bottom: none; }
+    .method {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: #dcfce7;
+      color: #166534;
+    }
+    .method.post { background: #fef3c7; color: #92400e; }
+    code {
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    pre {
+      background: var(--dark);
+      color: #f8fafc;
+      padding: 18px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.55;
+      margin: 0;
+    }
+    .stack {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tag {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    footer {
+      margin-top: 48px;
+      border-top: 1px solid var(--border);
+      padding: 24px 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .footer-wrap {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    footer a { color: var(--primary); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav-wrap">
+      <a class="brand" href="./index.html">SENAI <span>Telemetry</span></a>
+      <nav>
+        <a href="./index.html" class="active">Início</a>
+        <a href="./changelog.html">Histórico de Versões</a>
+        <a href="https://github.com/professor-rafael-selvagio/senai-telemetry" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <span class="pill">v1.2.0 &bull; Flask + Supabase (PostgreSQL 17)</span>
+      <h1>Monitoramento Industrial &amp; Telemetria em Tempo Real</h1>
+      <p>
+        Sistema web unificado para gestão hierárquica de equipamentos, ingestão de dados via API REST,
+        visualização de séries temporais e simulador realista integrado em segundo plano com injeção de anomalias.
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="./changelog.html">Ver Histórico de Versões</a>
+        <a class="btn btn-outline" href="https://github.com/professor-rafael-selvagio/senai-telemetry" target="_blank" rel="noopener">Abrir Repositório</a>
+      </div>
+    </section>
+
+    <section>
+      <h2>Principais Recursos</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Hierarquia Completa</h3>
+          <p>Modelagem relacional normalizada: <strong>Estado &rarr; Unidade &rarr; Setor &rarr; Máquina</strong>, com CRUD completo e validação de integridade referencial.</p>
+        </div>
+        <div class="card">
+          <h3>Visualização ao Vivo</h3>
+          <p>Cards de KPI (último valor, mín, méd, máx), gráfico SVG interativo por métrica, tabela agrupada por coleta, filtro de quantidade e auto-refresh.</p>
+        </div>
+        <div class="card">
+          <h3>Simulador Integrado</h3>
+          <p>8 perfis industriais realistas em UTC-3, variação contínua, métricas acumulativas, anomalias (<em>sobrecarga, pico, congelado, degradação</em>) e retomada automática após deploy.</p>
+        </div>
+        <div class="card">
+          <h3>Segurança &amp; Auditoria</h3>
+          <p>Autenticação com 2 níveis (<code>admin</code> e <code>operador</code> restrito à unidade), proteção por <code>X-API-Key</code>, RLS no Supabase e trilha completa em <code>audit_logs</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Endpoints da API REST</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Método</th>
+            <th>Endpoint</th>
+            <th>Descrição</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="method">GET</span></td>
+            <td><code>/health</code></td>
+            <td>Verificação de saúde da aplicação (<code>200 OK</code>).</td>
+          </tr>
+          <tr>
+            <td><span class="method">GET</span></td>
+            <td><code>/api/machines</code></td>
+            <td>Lista todas as máquinas ativas e seus tipos (<code>X-API-Key</code>).</td>
+          </tr>
+          <tr>
+            <td><span class="method">GET</span></td>
+            <td><code>/api/machines/&lt;id_ou_codigo&gt;/latest</code></td>
+            <td>Retorna a última leitura de cada parâmetro da máquina.</td>
+          </tr>
+          <tr>
+            <td><span class="method">GET</span></td>
+            <td><code>/api/machines/&lt;id_ou_codigo&gt;/readings?limit=100</code></td>
+            <td>Histórico de leituras (aceita <code>limit</code> e <code>metric</code>).</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td><code>/api/readings</code></td>
+            <td>Ingere um novo lote de leituras JSON com deduplicação automática.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Como Executar Localmente</h2>
+      <pre>git clone https://github.com/professor-rafael-selvagio/senai-telemetry.git
+cd senai-telemetry
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # configure DATABASE_URL do Supabase (opcional; padrão SQLite)
+python3 app.py</pre>
+    </section>
+
+    <section>
+      <h2>Stack Tecnológica</h2>
+      <div class="stack">
+        <span class="tag">Python 3.12</span>
+        <span class="tag">Flask 3</span>
+        <span class="tag">PostgreSQL 17 / Supabase</span>
+        <span class="tag">psycopg2 (ThreadedConnectionPool)</span>
+        <span class="tag">SQLite (fallback local)</span>
+        <span class="tag">HTML / CSS / SVG</span>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-wrap">
+      <span>SENAI Telemetry &mdash; Pós-graduação em IA</span>
+      <span>
+        <a href="./changelog.html">Changelog (v1.2.0)</a> &bull;
+        <a href="https://github.com/professor-rafael-selvagio/senai-telemetry" target="_blank" rel="noopener">GitHub</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>

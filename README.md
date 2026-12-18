@@ -24,3 +24,8 @@ Acesse `http://127.0.0.1:5000`.
 - `GET /api/machines/<id_ou_codigo>/latest` — última leitura de cada parâmetro *(também aceita sessão logada no navegador)*
 - `GET /api/machines/<id_ou_codigo>/readings?limit=100` — histórico de leituras *(aceita `limit` e `metric`, e sessão logada)*
 - `POST /api/readings` — envia novo lote de leituras no formato JSON
+
+## Documentação e Versões
+
+- **GitHub Pages:** `https://professor-rafael-selvagio.github.io/senai-telemetry/` *(fonte em `docs/`)*
+- **Histórico de versões:** [CHANGELOG.md](./CHANGELOG.md) e [docs/changelog.html](./docs/changelog.html)
