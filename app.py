@@ -21,25 +21,67 @@ from flask import (
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from db import get_connection, ingest_machine_json, init_db, log_audit
+from db import (
+    get_connection,
+    get_simulator_state,
+    ingest_machine_json,
+    init_db,
+    log_audit,
+    save_simulator_state,
+)
 from GeradorDeDados.simulator import SimulatorEngine
 
 SAO_PAULO_TZ = timezone(timedelta(hours=-3))
 
 
-def create_app(db_path: Path | str | None = None) -> Flask:
+def create_app(db_path: Path | str | None = None, auto_resume: bool | None = None) -> Flask:
     app = Flask(__name__)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-secret-key-change-me")
     app.config["DB_PATH"] = db_path
     app.config["API_KEY"] = os.environ.get("API_KEY", "dev-api-key-change-me")
 
-    default_target = f"http://127.0.0.1:{os.environ.get('PORT', '5000')}"
+    default_target = (
+        os.environ.get("SIMULATOR_TARGET_URL")
+        or f"http://127.0.0.1:{os.environ.get('PORT', '5000')}"
+    )
     sim_engine = SimulatorEngine(default_target, app.config["API_KEY"])
     app.extensions["simulator"] = sim_engine
     atexit.register(sim_engine.stop)
 
     init_db(db_path)
+
+    if auto_resume is None:
+        if os.environ.get("DISABLE_SIMULATOR_AUTORESUME") == "1":
+            auto_resume = False
+        elif __name__ == "__main__" and os.environ.get("WERKZEUG_RUN_MAIN") != "true":
+            auto_resume = False
+        else:
+            auto_resume = True
+
+    if auto_resume:
+        conn = get_connection(db_path)
+        try:
+            was_running, saved_interval = get_simulator_state(conn)
+            sim_engine.interval = saved_interval
+            if was_running:
+                sim_engine.start(
+                    interval=saved_interval,
+                    target_url=default_target,
+                    initial_delay=1.5,
+                )
+                log_audit(
+                    conn,
+                    user_id=None,
+                    user_email="system",
+                    action="SIMULATOR_AUTO_RESUME",
+                    entity_type="simulator",
+                    entity_id="integrated",
+                    details={"interval": saved_interval, "target_url": default_target},
+                )
+                conn.commit()
+        finally:
+            conn.close()
 
     @app.before_request
     def load_db_and_user():
@@ -1612,6 +1654,7 @@ def create_app(db_path: Path | str | None = None) -> Flask:
             or (f"http://127.0.0.1:{port}" if port else request.host_url.rstrip("/"))
         )
         started = sim.start(interval=interval, target_url=target_url)
+        save_simulator_state(g.db, is_running=True, interval_seconds=interval)
         if started:
             log_audit(
                 g.db,
@@ -1635,6 +1678,7 @@ def create_app(db_path: Path | str | None = None) -> Flask:
     def simulator_stop():
         sim: SimulatorEngine = app.extensions["simulator"]
         stopped = sim.stop()
+        save_simulator_state(g.db, is_running=False)
         if stopped:
             log_audit(
                 g.db,
@@ -1708,4 +1752,4 @@ def create_app(db_path: Path | str | None = None) -> Flask:
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    app.run(debug=True, port=int(os.environ.get("PORT", "5000")))

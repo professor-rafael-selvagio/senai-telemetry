@@ -141,3 +141,13 @@ ALTER TABLE public.machine_metrics ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ingestion_batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.readings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+
+-- 12. Estado persistido do simulador (1 linha fixa id = 1)
+CREATE TABLE IF NOT EXISTS public.simulator_state (
+    id               INTEGER PRIMARY KEY CHECK (id = 1),
+    is_running       BOOLEAN NOT NULL DEFAULT FALSE,
+    interval_seconds DOUBLE PRECISION NOT NULL DEFAULT 5.0,
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.simulator_state ENABLE ROW LEVEL SECURITY;

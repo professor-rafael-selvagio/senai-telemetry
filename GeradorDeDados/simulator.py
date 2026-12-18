@@ -185,7 +185,12 @@ class SimulatorEngine:
         for code in expired:
             del self._anomalies[code]
 
-    def start(self, interval: float | None = None, target_url: str | None = None) -> bool:
+    def start(
+        self,
+        interval: float | None = None,
+        target_url: str | None = None,
+        initial_delay: float = 0.0,
+    ) -> bool:
         with self._lock:
             if self._thread is not None and self._thread.is_alive():
                 return False
@@ -195,7 +200,11 @@ class SimulatorEngine:
                 self.target_url = target_url.rstrip("/")
             self._stop_event.clear()
             self._started_at = datetime.now(SAO_PAULO_TZ).strftime("%d/%m/%Y %H:%M:%S")
-            self._thread = threading.Thread(target=self._loop, daemon=True)
+            self._thread = threading.Thread(
+                target=self._loop,
+                args=(max(0.0, float(initial_delay)),),
+                daemon=True,
+            )
             self._thread.start()
             return True
 
@@ -303,7 +312,9 @@ class SimulatorEngine:
 
             return self._sim.step_machine(machine, elapsed_sec, anomaly=anomaly_snapshot)
 
-    def _loop(self) -> None:
+    def _loop(self, initial_delay: float = 0.0) -> None:
+        if initial_delay > 0 and self._stop_event.wait(initial_delay):
+            return
         last_tick = time.monotonic()
         next_tick = last_tick
         while not self._stop_event.is_set():

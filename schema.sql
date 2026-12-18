@@ -131,3 +131,11 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_action
     ON audit_logs (action, entity_type);
+
+-- 12. Estado persistido do simulador (1 linha fixa id = 1)
+CREATE TABLE IF NOT EXISTS simulator_state (
+    id               INTEGER PRIMARY KEY CHECK (id = 1),
+    is_running       INTEGER NOT NULL DEFAULT 0,
+    interval_seconds REAL NOT NULL DEFAULT 5.0,
+    updated_at       TEXT NOT NULL DEFAULT (datetime('now'))
+);

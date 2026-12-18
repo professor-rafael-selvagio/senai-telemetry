@@ -210,6 +210,38 @@ def _seed_initial_data(conn: DBConnection) -> None:
         )
 
 
+def get_simulator_state(conn: DBConnection) -> tuple[bool, float]:
+    """Retorna (is_running, interval_seconds) persistidos no banco."""
+    row = conn.execute(
+        "SELECT is_running, interval_seconds FROM simulator_state WHERE id = 1"
+    ).fetchone()
+    if not row:
+        return False, 5.0
+    return bool(row["is_running"]), float(row["interval_seconds"])
+
+
+def save_simulator_state(
+    conn: DBConnection,
+    *,
+    is_running: bool,
+    interval_seconds: float | None = None,
+) -> None:
+    """Salva o estado desejado do simulador (sobrevive a deploys/reinícios)."""
+    if interval_seconds is None:
+        _, interval_seconds = get_simulator_state(conn)
+    conn.execute(
+        """
+        INSERT INTO simulator_state (id, is_running, interval_seconds, updated_at)
+        VALUES (1, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT (id) DO UPDATE SET
+            is_running = excluded.is_running,
+            interval_seconds = excluded.interval_seconds,
+            updated_at = CURRENT_TIMESTAMP
+        """,
+        (bool(is_running), float(interval_seconds)),
+    )
+
+
 def log_audit(
     conn: DBConnection,
     *,
