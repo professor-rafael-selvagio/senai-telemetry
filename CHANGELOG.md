@@ -2,6 +2,11 @@
 
 Todas as alterações relevantes do projeto **senai-telemetry** estão documentadas neste arquivo (e publicadas em `docs/changelog.html`).
 
+## [1.3.0] - 2026-12-18
+- Adicionado `gunicorn` em `requirements.txt` para execução WSGI em produção.
+- Criado `render.yaml` (Blueprint do Render) configurado com `gunicorn --workers 1 --threads 4`, health check em `/health`, geração automática de `FLASK_SECRET_KEY`/`API_KEY` e prompt seguro para `DATABASE_URL`.
+- Adicionado guia de deploy no `README.md`.
+
 ## [1.2.0] - 2026-12-18 (`bc8506d`)
 - Adicionada tabela `simulator_state` (SQLite e PostgreSQL/Supabase com RLS) para persistir `is_running` e `interval_seconds`.
 - Retomada automática do simulador após reinício ou deploy (`SIMULATOR_AUTO_RESUME`), com atraso inicial de `1.5s` e proteção contra duplicação no reloader do Flask.

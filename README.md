@@ -25,6 +25,14 @@ Acesse `http://127.0.0.1:5000`.
 - `GET /api/machines/<id_ou_codigo>/readings?limit=100` — histórico de leituras *(aceita `limit` e `metric`, e sessão logada)*
 - `POST /api/readings` — envia novo lote de leituras no formato JSON
 
+## Deploy no Render
+
+O projeto inclui [render.yaml](./render.yaml) pronto para deploy com **1 Web Service** (`gunicorn --workers 1 --threads 4`, mantendo o simulador integrado sem duplicar threads):
+
+1. No [Render](https://dashboard.render.com), clique em **New → Blueprint** e selecione `professor-rafael-selvagio/senai-telemetry`.
+2. Informe `DATABASE_URL` com a URI do **Session Pooler** (porta `5432`) do Supabase. (`FLASK_SECRET_KEY` e `API_KEY` são geradas automaticamente.)
+3. Após o deploy, acesse `/health` ou faça login no painel. Se o simulador estava ligado antes do deploy, ele é retomado automaticamente.
+
 ## Documentação e Versões
 
 - **GitHub Pages:** `https://professor-rafael-selvagio.github.io/senai-telemetry/` *(fonte em `docs/`)*

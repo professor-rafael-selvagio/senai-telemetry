@@ -130,8 +130,24 @@
     <article class="release">
       <div class="release-head">
         <div>
-          <span class="version">v1.2.0</span>
+          <span class="version">v1.3.0</span>
           <span class="badge latest">Atual</span>
+        </div>
+        <div class="meta">
+          18/12/2026 &bull; Deploy Render
+        </div>
+      </div>
+      <ul>
+        <li><strong>WSGI em produção:</strong> adicionado <code>gunicorn</code> ao <code>requirements.txt</code>.</li>
+        <li><strong>Blueprint do Render:</strong> criado <code>render.yaml</code> com <code>gunicorn --workers 1 --threads 4 --timeout 120</code> (evita duplicação do simulador em segundo plano), <code>healthCheckPath: /health</code> e geração automática de <code>FLASK_SECRET_KEY</code> e <code>API_KEY</code>.</li>
+        <li><strong>Documentação:</strong> instruções de deploy adicionadas ao <code>README.md</code>.</li>
+      </ul>
+    </article>
+
+    <article class="release">
+      <div class="release-head">
+        <div>
+          <span class="version">v1.2.0</span>
         </div>
         <div class="meta">
           18/12/2026 &bull;
