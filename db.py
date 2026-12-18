@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Any
 from werkzeug.security import generate_password_hash
@@ -15,6 +16,7 @@ except ImportError:
 try:
     import psycopg2
     import psycopg2.extras
+    import psycopg2.pool
 except ImportError:
     psycopg2 = None  # type: ignore[assignment]
 
@@ -48,12 +50,29 @@ DEFAULT_MACHINE_TYPES = [
 ]
 
 
+_PG_POOL_LOCK = threading.Lock()
+_PG_POOLS: dict[str, Any] = {}
+
+
+def _get_pg_pool(pg_url: str):
+    with _PG_POOL_LOCK:
+        pool = _PG_POOLS.get(pg_url)
+        if pool is None:
+            kwargs: dict[str, Any] = {"connect_timeout": 10}
+            if "sslmode=" not in pg_url:
+                kwargs["sslmode"] = "require"
+            pool = psycopg2.pool.ThreadedConnectionPool(1, 10, pg_url, **kwargs)
+            _PG_POOLS[pg_url] = pool
+        return pool
+
+
 class DBConnection:
     """Wrapper mínimo que unifica sqlite3 e psycopg2 (PostgreSQL / Supabase)."""
 
-    def __init__(self, conn: Any, *, is_postgres: bool) -> None:
+    def __init__(self, conn: Any, *, is_postgres: bool, pool: Any = None) -> None:
         self._conn = conn
         self.is_postgres = is_postgres
+        self._pool = pool
 
     def execute(self, sql: str, params: tuple | list = ()):
         if self.is_postgres:
@@ -78,6 +97,17 @@ class DBConnection:
         self._conn.rollback()
 
     def close(self) -> None:
+        if self._pool is not None:
+            try:
+                if self._conn.closed:
+                    self._pool.putconn(self._conn, close=True)
+                else:
+                    if not self._conn.autocommit:
+                        self._conn.rollback()
+                    self._pool.putconn(self._conn)
+            except Exception:
+                pass
+            return
         self._conn.close()
 
 
@@ -98,11 +128,12 @@ def get_connection(db_path: Path | str | None = None) -> DBConnection:
                 "DATABASE_URL está configurada, mas 'psycopg2' não está instalado. "
                 "Instale com: pip install psycopg2-binary"
             )
-        kwargs: dict[str, Any] = {"connect_timeout": 10}
-        if "sslmode=" not in pg_url:
-            kwargs["sslmode"] = "require"
-        conn = psycopg2.connect(pg_url, **kwargs)
-        return DBConnection(conn, is_postgres=True)
+        pool = _get_pg_pool(pg_url)
+        conn = pool.getconn()
+        if conn.closed:
+            pool.putconn(conn, close=True)
+            conn = pool.getconn()
+        return DBConnection(conn, is_postgres=True, pool=pool)
 
     target = Path(db_path) if db_path else DB_PATH
     conn = sqlite3.connect(target, timeout=10.0)
@@ -273,7 +304,11 @@ def ingest_machine_json(
     )
     batch_id = batch_cur.fetchone()["id"]
 
-    inserted_count = 0
+    # Carrega o mapa de métricas existentes em 1 única consulta
+    metric_rows = conn.execute("SELECT id, code FROM metrics").fetchall()
+    metric_map = {row["code"]: row["id"] for row in metric_rows}
+
+    parsed_items = []
     for metric_code, reading in readings.items():
         if not isinstance(reading, dict):
             continue
@@ -284,38 +319,49 @@ def ingest_machine_json(
         if value is None or not recorded_at:
             continue
 
-        metric_row = conn.execute(
-            "SELECT id FROM metrics WHERE code = ?",
-            (metric_code,),
-        ).fetchone()
-        if metric_row:
-            metric_id = metric_row["id"]
-        else:
+        metric_id = metric_map.get(metric_code)
+        if metric_id is None:
             m_cur = conn.execute(
                 "INSERT INTO metrics (code, name, default_unit) VALUES (?, ?, ?) RETURNING id",
                 (metric_code, metric_code.replace("_", " ").title(), unit),
             )
             metric_id = m_cur.fetchone()["id"]
+            metric_map[metric_code] = metric_id
 
-        conn.execute(
-            """
-            INSERT INTO machine_metrics (machine_id, metric_id)
-            VALUES (?, ?)
-            ON CONFLICT (machine_id, metric_id) DO NOTHING
-            """,
-            (machine_id, metric_id),
-        )
+        parsed_items.append((metric_id, float(value), unit, source, recorded_at))
 
-        r_cur = conn.execute(
-            """
-            INSERT INTO readings (
-                machine_id, metric_id, batch_id, value, unit, source, recorded_at
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (machine_id, metric_id, recorded_at, source) DO NOTHING
-            """,
-            (machine_id, metric_id, batch_id, float(value), unit, source, recorded_at),
+    if not parsed_items:
+        return machine_id, 0
+
+    mm_values = [(machine_id, item[0]) for item in parsed_items]
+    reading_values = [
+        (machine_id, item[0], batch_id, item[1], item[2], item[3], item[4])
+        for item in parsed_items
+    ]
+
+    if conn.is_postgres:
+        cur = conn._conn.cursor()
+        psycopg2.extras.execute_values(
+            cur,
+            "INSERT INTO machine_metrics (machine_id, metric_id) VALUES %s ON CONFLICT (machine_id, metric_id) DO NOTHING",
+            mm_values,
         )
-        inserted_count += r_cur.rowcount
+        psycopg2.extras.execute_values(
+            cur,
+            "INSERT INTO readings (machine_id, metric_id, batch_id, value, unit, source, recorded_at) VALUES %s ON CONFLICT (machine_id, metric_id, recorded_at, source) DO NOTHING",
+            reading_values,
+        )
+        inserted_count = cur.rowcount if cur.rowcount >= 0 else len(reading_values)
+        cur.close()
+    else:
+        conn._conn.executemany(
+            "INSERT INTO machine_metrics (machine_id, metric_id) VALUES (?, ?) ON CONFLICT (machine_id, metric_id) DO NOTHING",
+            mm_values,
+        )
+        r_cur = conn._conn.executemany(
+            "INSERT INTO readings (machine_id, metric_id, batch_id, value, unit, source, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (machine_id, metric_id, recorded_at, source) DO NOTHING",
+            reading_values,
+        )
+        inserted_count = r_cur.rowcount if r_cur.rowcount >= 0 else len(reading_values)
 
     return machine_id, inserted_count

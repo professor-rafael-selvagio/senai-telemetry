@@ -29,7 +29,7 @@ def load_profiles() -> dict:
         return json.load(f)
 
 
-def _urlopen(req: urllib.request.Request, timeout: int = 5):
+def _urlopen(req: urllib.request.Request, timeout: int = 15):
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     return opener.open(req, timeout=timeout)
 
@@ -40,7 +40,7 @@ def fetch_machines(base_url: str, api_key: str) -> list[dict]:
         headers={"X-API-Key": api_key},
         method="GET",
     )
-    with _urlopen(req, timeout=5) as resp:
+    with _urlopen(req, timeout=15) as resp:
         body = json.loads(resp.read().decode("utf-8"))
         return body.get("machines") or []
 
@@ -56,7 +56,7 @@ def post_reading(base_url: str, api_key: str, payload: dict) -> dict:
         },
         method="POST",
     )
-    with _urlopen(req, timeout=5) as resp:
+    with _urlopen(req, timeout=15) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -305,10 +305,12 @@ class SimulatorEngine:
 
     def _loop(self) -> None:
         last_tick = time.monotonic()
+        next_tick = last_tick
         while not self._stop_event.is_set():
-            now = time.monotonic()
-            elapsed = max(0.5, now - last_tick)
-            last_tick = now
+            cycle_start = time.monotonic()
+            elapsed = max(0.5, cycle_start - last_tick)
+            last_tick = cycle_start
+            next_tick = cycle_start + self.interval
             try:
                 machines = fetch_machines(self.target_url, self.api_key)
                 for machine in machines:
@@ -319,7 +321,9 @@ class SimulatorEngine:
             except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError) as exc:
                 print(f"[simulator] aviso na comunicacao com Flask: {exc}", file=sys.stderr, flush=True)
 
-            self._stop_event.wait(self.interval)
+            wait_time = next_tick - time.monotonic()
+            if wait_time > 0:
+                self._stop_event.wait(wait_time)
 
 
 class ReusableThreadingHTTPServer(ThreadingHTTPServer):
