@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Monitoramento de Máquinas{% endblock %}</title>
+  <title>{% block title %}Senai Telemetry{% endblock %}</title>
   <style>
     :root {
       --bg: #f6f7f9;
@@ -181,7 +181,7 @@
   <div class="layout">
     <aside class="sidebar">
       <div>
-        <div class="sidebar-brand">Monitoramento</div>
+        <div class="sidebar-brand">Senai Telemetry</div>
         <nav>
           {% if g.user['role'] == 'admin' %}
             <a href="{{ url_for('states') }}" class="{% if request.endpoint == 'states' %}active{% endif %}">Estado</a>
