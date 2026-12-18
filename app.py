@@ -1575,6 +1575,12 @@ def create_app(db_path: Path | str | None = None, auto_resume: bool | None = Non
                 {"success": False, "error": "Campos 'data.machine' e 'data.readings' são obrigatórios"}
             ), 400
 
+        meta = payload.get("meta")
+        if isinstance(meta, dict) and meta.get("simulator"):
+            is_enabled, _ = get_simulator_state(g.db)
+            if not is_enabled:
+                return jsonify({"success": False, "error": "Simulador está desligado"}), 409
+
         machine = g.db.execute(
             "SELECT id, sector_id FROM machines WHERE code = ? AND is_active = TRUE",
             (machine_code,),
@@ -1624,6 +1630,10 @@ def create_app(db_path: Path | str | None = None, auto_resume: bool | None = Non
     @role_required("admin")
     def simulator():
         sim: SimulatorEngine = app.extensions["simulator"]
+        db_running, db_interval = get_simulator_state(g.db)
+        if not db_running and sim.status()["running"]:
+            sim.stop()
+        sim.interval = db_interval
         active_machines = g.db.execute(
             "SELECT id, code, name FROM machines WHERE is_active = TRUE ORDER BY code"
         ).fetchall()
@@ -1653,8 +1663,9 @@ def create_app(db_path: Path | str | None = None, auto_resume: bool | None = Non
             or os.environ.get("SIMULATOR_TARGET_URL")
             or (f"http://127.0.0.1:{port}" if port else request.host_url.rstrip("/"))
         )
-        started = sim.start(interval=interval, target_url=target_url)
         save_simulator_state(g.db, is_running=True, interval_seconds=interval)
+        g.db.commit()
+        started = sim.start(interval=interval, target_url=target_url)
         if started:
             log_audit(
                 g.db,
@@ -1677,8 +1688,9 @@ def create_app(db_path: Path | str | None = None, auto_resume: bool | None = Non
     @role_required("admin")
     def simulator_stop():
         sim: SimulatorEngine = app.extensions["simulator"]
-        stopped = sim.stop()
         save_simulator_state(g.db, is_running=False)
+        g.db.commit()
+        stopped = sim.stop()
         if stopped:
             log_audit(
                 g.db,

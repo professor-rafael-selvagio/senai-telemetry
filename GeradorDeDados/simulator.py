@@ -169,7 +169,7 @@ class SimulatorEngine:
         self.api_key = api_key
         self.interval = max(1.0, float(default_interval))
         self._lock = threading.Lock()
-        self._stop_event = threading.Event()
+        self._stop_event: threading.Event | None = None
         self._thread: threading.Thread | None = None
         self._started_at: str | None = None
         self._anomalies: dict[str, dict] = {}
@@ -198,11 +198,12 @@ class SimulatorEngine:
                 self.interval = max(1.0, min(3600.0, float(interval)))
             if target_url:
                 self.target_url = target_url.rstrip("/")
-            self._stop_event.clear()
+            stop_event = threading.Event()
+            self._stop_event = stop_event
             self._started_at = datetime.now(SAO_PAULO_TZ).strftime("%d/%m/%Y %H:%M:%S")
             self._thread = threading.Thread(
                 target=self._loop,
-                args=(max(0.0, float(initial_delay)),),
+                args=(stop_event, max(0.0, float(initial_delay))),
                 daemon=True,
             )
             self._thread.start()
@@ -210,17 +211,19 @@ class SimulatorEngine:
 
     def stop(self) -> bool:
         with self._lock:
+            if self._stop_event is not None:
+                self._stop_event.set()
             if self._thread is None or not self._thread.is_alive():
                 self._thread = None
+                self._stop_event = None
                 self._started_at = None
                 return False
-            self._stop_event.set()
             thread = self._thread
+            self._thread = None
+            self._stop_event = None
+            self._started_at = None
 
         thread.join(timeout=3)
-        with self._lock:
-            self._thread = None
-            self._started_at = None
         return True
 
     def set_anomaly(self, machine_code: str, anomaly_type: str, mode: str, value: float) -> dict:
@@ -312,12 +315,12 @@ class SimulatorEngine:
 
             return self._sim.step_machine(machine, elapsed_sec, anomaly=anomaly_snapshot)
 
-    def _loop(self, initial_delay: float = 0.0) -> None:
-        if initial_delay > 0 and self._stop_event.wait(initial_delay):
+    def _loop(self, stop_event: threading.Event, initial_delay: float = 0.0) -> None:
+        if initial_delay > 0 and stop_event.wait(initial_delay):
             return
         last_tick = time.monotonic()
         next_tick = last_tick
-        while not self._stop_event.is_set():
+        while not stop_event.is_set():
             cycle_start = time.monotonic()
             elapsed = max(0.5, cycle_start - last_tick)
             last_tick = cycle_start
@@ -325,16 +328,22 @@ class SimulatorEngine:
             try:
                 machines = fetch_machines(self.target_url, self.api_key)
                 for machine in machines:
-                    if self._stop_event.is_set():
+                    if stop_event.is_set():
                         break
                     payload = self._next_payload(machine, elapsed)
                     post_reading(self.target_url, self.api_key, payload)
-            except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError) as exc:
+            except urllib.error.HTTPError as exc:
+                if exc.code == 409:
+                    # Simulador foi desligado no banco por outro worker/instância
+                    stop_event.set()
+                    break
+                print(f"[simulator] aviso na comunicacao com Flask: {exc}", file=sys.stderr, flush=True)
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 print(f"[simulator] aviso na comunicacao com Flask: {exc}", file=sys.stderr, flush=True)
 
             wait_time = next_tick - time.monotonic()
             if wait_time > 0:
-                self._stop_event.wait(wait_time)
+                stop_event.wait(wait_time)
 
 
 class ReusableThreadingHTTPServer(ThreadingHTTPServer):
